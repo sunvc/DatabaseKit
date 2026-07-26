@@ -27,8 +27,13 @@ public struct DatabaseTableMacro: MemberMacro, ExtensionMacro {
 
         // 已有的 conformance 不重复声明（由 @attached(extension, conformances:) 里 Swift 自动过滤掉）
         // 直接生成一个空 extension 携带 conformance list —— Swift 编译器会去重。
+        //
+        // 加 `nonisolated` 是必要的：宿主工程若开启了 `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`
+        // (Swift 6 approachable concurrency)，本 extension 的 conformance 会被推断为 MainActor 隔离；
+        // 而 GRDB 的 `FetchableRecord` / `PersistableRecord` 使用点要求 `Sendable` (nonisolated) —— 会编译失败。
+        // nonisolated extension 显式声明 conformance 与 actor 无关，两边都能通过。
         let ext = try ExtensionDeclSyntax("""
-        extension \(type.trimmed): GRDB.FetchableRecord, GRDB.PersistableRecord, GRDB.TableRecord, DatabaseKit.DatabaseRegistrable {}
+        nonisolated extension \(type.trimmed): GRDB.FetchableRecord, GRDB.PersistableRecord, GRDB.TableRecord, DatabaseKit.DatabaseRegistrable {}
         """)
         return [ext]
     }
